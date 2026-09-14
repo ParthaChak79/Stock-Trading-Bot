@@ -1530,6 +1530,31 @@ def send_pre_market_report():
 
     lines = [f"📊 <b>Pre-Market Brief — {datetime.now(IST).strftime('%a, %d %b')}</b>"]
 
+    regime = get_market_regime()
+
+    regime_emoji = {
+        "TRENDING_UP": "📈",
+        "TRENDING_DOWN": "📉",
+        "SIDEWAYS": "➡️",
+        "UNKNOWN": "❓",
+    }.get(regime["trend"], "❓")
+
+    vol_emoji = {
+        "LOW_VOL": "😴",
+        "NORMAL_VOL": "🌤️",
+        "HIGH_VOL": "⚠️",
+        "UNKNOWN": "❓",
+    }.get(regime["volatility"], "❓")
+
+    regime_line = f"{regime_emoji} <b>Market Regime:</b> {regime['trend'].replace('_',' ')} · {vol_emoji} {regime['volatility'].replace('_',' ')}"
+
+    if regime["trend"] == "TRENDING_DOWN" and regime["volatility"] == "HIGH_VOL":
+        regime_line += "\n⚠️ Downtrend + high volatility — historically the toughest regime for this strategy."
+    elif regime["trend"] == "TRENDING_DOWN" and regime["volatility"] == "LOW_VOL":
+        regime_line += "\n⚠️ Quiet downtrend — market drifting lower without a volatility spike. Watch new entries closely."
+
+    lines.append(regime_line)
+
     gift_nifty_line = fetch_gift_nifty_setup()
     if gift_nifty_line:
         lines.append(gift_nifty_line)
