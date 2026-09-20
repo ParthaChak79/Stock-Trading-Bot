@@ -555,5 +555,15 @@
         "trail_buf": 0.09,
         "probability": 0.82,
         "yf_ticker": "CASTROLIND.NS"
+    },
+    "MANORAMA": {
+        "exchange": "NSE",
+        "name": "Manorama Industries",
+        "tp": 0.22,
+        "sl": 0.23,
+        "trail_act": 0.10,
+        "trail_buf": 0.08,
+        "probability": 0.82,
+        "yf_ticker": "MANORAMA.NS"
     }
 }
