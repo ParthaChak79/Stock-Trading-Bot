@@ -535,5 +535,15 @@
         "trail_buf": 0.08,
         "probability": 0.82,
         "yf_ticker": "CEMPRO.NS"
+    },
+    "NETWEB": {
+        "exchange": "NSE",
+        "name": "Netweb Technologies",
+        "tp": 0.26,
+        "sl": 0.21,
+        "trail_act": 0.11,
+        "trail_buf": 0.09,
+        "probability": 0.93,
+        "yf_ticker": "NETWEB.NS"
     }
 }
