@@ -545,5 +545,15 @@
         "trail_buf": 0.09,
         "probability": 0.93,
         "yf_ticker": "NETWEB.NS"
+    },
+    "CASTROLIND": {
+        "exchange": "NSE",
+        "name": "Castrol India",
+        "tp": 0.22,
+        "sl": 0.27,
+        "trail_act": 0.12,
+        "trail_buf": 0.09,
+        "probability": 0.82,
+        "yf_ticker": "CASTROLIND.NS"
     }
 }
