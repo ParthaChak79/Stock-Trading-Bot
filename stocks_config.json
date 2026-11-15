@@ -565,5 +565,15 @@
         "trail_buf": 0.08,
         "probability": 0.82,
         "yf_ticker": "MANORAMA.NS"
+    },
+    "PGHL": {
+        "exchange": "NSE",
+        "name": "Procter & Gamble Health",
+        "tp": 0.14,
+        "sl": 0.19,
+        "trail_act": 0.09,
+        "trail_buf": 0.06,
+        "probability": 0.87,
+        "yf_ticker": "PGHL.NS"
     }
 }
