@@ -58,6 +58,7 @@ from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from tvDatafeed import TvDatafeed, Interval
 from twilio.rest import Client
+from twilio.http.http_client import TwilioHttpClient
 
 # Setup base directory
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -578,9 +579,9 @@ def send_whatsapp_message(message):
 
     try:
         if has_api_key:
-            client = Client(TWILIO_API_KEY, TWILIO_API_SECRET, TWILIO_ACCOUNT_SID)
+            client = Client(TWILIO_API_KEY, TWILIO_API_SECRET, TWILIO_ACCOUNT_SID, http_client=TwilioHttpClient(timeout=20))
         else:
-            client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
+            client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, http_client=TwilioHttpClient(timeout=20))
             
         print(f"[WhatsApp] Sending message to {TWILIO_TO_WHATSAPP} from {TWILIO_FROM_WHATSAPP}...")
         # Chunk message if it exceeds Twilio's 1600 character limit
@@ -602,30 +603,69 @@ def send_whatsapp_message(message):
         print(f"[WhatsApp] Error sending WhatsApp message: {e}")
         print("[WhatsApp] Note: If you are using Twilio Sandbox, remember that the session expires every 72 hours. You must send 'join <sandbox-keyword>' to your Twilio number from your phone to re-enable it.")
 
-def send_telegram_message(message):
-    # Send to WhatsApp as well (if configured)
-    send_whatsapp_message(message)
+TELEGRAM_TIMEOUT = (10, 20)   # (connect, read) seconds — requests ignores socket.setdefaulttimeout
+TELEGRAM_MAX_ATTEMPTS = 4
 
+def _post_telegram_with_retry(url, payload):
+    """POST to Telegram with a timeout and retries. Returns True on success.
+
+    Retries timeouts, connection errors, 429 (honouring retry_after) and 5xx with
+    backoff. Other 4xx (bad token, chat not found, bad HTML) are permanent, so
+    they fail immediately instead of wasting retries.
+    """
+    for attempt in range(1, TELEGRAM_MAX_ATTEMPTS + 1):
+        wait = 2 ** attempt  # 2, 4, 8, 16s
+        try:
+            response = requests.post(url, json=payload, timeout=TELEGRAM_TIMEOUT)
+            if response.status_code == 429:
+                try:
+                    wait = int(response.json().get("parameters", {}).get("retry_after", wait)) + 1
+                except Exception:
+                    pass
+                wait = min(wait, 60)
+                err = f"429 rate limited"
+            elif response.status_code >= 500:
+                err = f"{response.status_code} server error"
+            else:
+                if response.status_code >= 400:
+                    print(f"Error sending telegram message: HTTP {response.status_code}")
+                    print(f"Response: {response.text}")
+                    return False  # permanent client error — retrying won't help
+                return True
+        except (requests.Timeout, requests.ConnectionError) as e:
+            err = f"{type(e).__name__}: {e}"
+        except Exception as e:
+            print(f"Error sending telegram message: {e}")
+            return False
+
+        if attempt == TELEGRAM_MAX_ATTEMPTS:
+            print(f"Error sending telegram message: giving up after {attempt} attempts ({err})")
+            return False
+        print(f"Telegram send failed ({err}); retry {attempt}/{TELEGRAM_MAX_ATTEMPTS - 1} in {wait}s")
+        time.sleep(wait)
+    return False
+
+
+def send_telegram_message(message):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
         print("\n--- Telegram credentials missing! Please configure .env file ---")
-        return False
-    
-    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-    payload = {
-        "chat_id": TELEGRAM_CHAT_ID,
-        "text": message,
-        "parse_mode": "HTML",
-        "disable_web_page_preview": True
-    }
+        ok = False
+    else:
+        url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+        payload = {
+            "chat_id": TELEGRAM_CHAT_ID,
+            "text": message,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True
+        }
+        ok = _post_telegram_with_retry(url, payload)
+
+    # WhatsApp mirror goes AFTER Telegram so a slow/failing Twilio can never delay or block it
     try:
-        response = requests.post(url, json=payload)
-        response.raise_for_status()
-        return True
+        send_whatsapp_message(message)
     except Exception as e:
-        print(f"Error sending telegram message: {e}")
-        if hasattr(e, 'response') and e.response is not None:
-            print(f"Response: {e.response.text}")
-        return False
+        print(f"[WhatsApp] Unexpected error: {e}")
+    return ok
 
 MARKET_CRASH_STATE_FILE = os.path.join(BASE_DIR, "market_crash_state.json")
 HOLDINGS_CRASH_STATE_FILE = os.path.join(BASE_DIR, "holdings_crash_state.json")
